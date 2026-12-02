@@ -112,9 +112,8 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
     <h1>Calculator ToppingUP</h1>
     <div class="sub" id="versi">Harga 2</div>
     <div class="tabs">
-      <button class="on" data-tab="hitung">Hitung Nota</button>
+      <button class="on" data-tab="hitung">SELL-IN</button>
       <button data-tab="riwayat">Riwayat</button>
-      <button data-tab="toko">Histori Toko</button>
     </div>
   </header>
 
@@ -122,8 +121,8 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
   <section id="tab-hitung">
     <div class="card">
       <h2>Data Outlet</h2>
-      <label>Nama Promotor</label>
-      <input id="promotor" placeholder="Nama promotor" autocomplete="name">
+      <label>Zona Promotor</label>
+      <select id="promotor"><option value="">— Pilih zona —</option></select>
       <label>Outlet (cari nama / kode customer)</label>
       <div class="ac" id="outletBox">
         <input id="outlet" placeholder="🔍 Ketik nama toko / kode customer" autocomplete="off">
@@ -150,18 +149,6 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
       <h2>Riwayat Nota</h2>
       <div class="muted" id="histInfo"></div>
       <div id="riwayat"><div class="kosong">Memuat…</div></div>
-    </div>
-  </section>
-
-  <!-- TAB HISTORI TOKO -->
-  <section id="tab-toko" class="hide">
-    <div class="card">
-      <h2>Histori Selling Toko</h2>
-      <div class="ac">
-        <input id="tkCari" placeholder="🔍 Cari nama toko / kode customer" autocomplete="off">
-        <div class="aclist hide" id="tkList"></div>
-      </div>
-      <div id="tkHasil" class="muted" style="margin-top:10px">Pilih toko untuk melihat rokok apa saja yang diambil.</div>
     </div>
   </section>
 
@@ -357,7 +344,7 @@ function teksNota(n){
   const p=v=>String(v).padStart(2,"0"), t=n.waktu;
   const tgl=p(t.getDate())+"/"+p(t.getMonth()+1)+"/"+t.getFullYear()+" "+p(t.getHours())+":"+p(t.getMinutes());
   const garis="--------------------------------";
-  let s=`*NOTA TOPPING UP*\n${CFG.NAMA_PERUSAHAAN||""}\n${garis}\nNo     : ${n.no}\nTgl    : ${tgl}\nKode   : ${n.kode||"-"}\nOutlet : ${n.outlet}\nAlamat : ${n.alamat||"-"}\nPromotor: ${n.promotor}\n${garis}\n`;
+  let s=`*NOTA TOPPING UP*\n${CFG.NAMA_PERUSAHAAN||""}\n${garis}\nNo     : ${n.no}\nTgl    : ${tgl}\nKode   : ${n.kode||"-"}\nOutlet : ${n.outlet}\nAlamat : ${n.alamat||"-"}\nZona   : ${n.promotor}\n${garis}\n`;
   n.items.forEach((c,i)=>{ s+=`${i+1}. ${c.nama}\n   ${c.qty} ${lblSat(c.satuan)} x ${angka(c.harga)} = ${angka(c.qty*c.harga)}\n`; });
   s+=`${garis}\nJumlah : ${n.ringkas}\n*TOTAL  : ${rp(n.total)}*\n${garis}\nHarga sesuai daftar Harga 2.\nTerima kasih 🙏`;
   return s;
@@ -366,7 +353,7 @@ $("btnNota").onclick=()=>{
   if(!cart.length) return toast("Tambahkan produk dulu");
   const promotor=$("promotor").value.trim(), outlet=$("outlet").value.trim(), hp=normHp($("hp").value);
   $("hpErr").classList.toggle("hide",!!hp);
-  if(!promotor) {$("promotor").focus();return toast("Isi nama promotor")}
+  if(!promotor) {$("promotor").focus();return toast("Pilih zona promotor dulu")}
   if(!outlet) {$("outlet").focus();return toast("Pilih outlet dari customer list")}
   if(!selCust && !confirm("Outlet tidak dipilih dari customer list, histori toko tidak tercatat. Lanjut?")) {$("outlet").focus();return}
   if(!hp) {$("hp").focus();window.scrollTo(0,0);return toast("No HP outlet tidak valid")}
@@ -420,7 +407,7 @@ async function muatRiwayat(){
   $("histInfo").textContent="Nota dari HP ini";
   if(pakaiDB() && promotor){
     try{ rows = await api("/nota?promotor="+encodeURIComponent(promotor));
-      $("histInfo").textContent="50 nota terakhir promotor: "+promotor; }catch(e){}
+      $("histInfo").textContent="50 nota terakhir zona: "+promotor; }catch(e){}
   }
   if(!rows.length){$("riwayat").innerHTML='<div class="kosong">Belum ada nota</div>';return}
   $("riwayat").innerHTML=rows.map((r,i)=>{
@@ -435,7 +422,7 @@ async function muatRiwayat(){
 /* ---------- tabs ---------- */
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  const t=b.dataset.tab; $("tab-hitung").classList.toggle("hide",t!=="hitung"); $("tab-riwayat").classList.toggle("hide",t!=="riwayat"); $("tab-toko").classList.toggle("hide",t!=="toko");
+  const t=b.dataset.tab; $("tab-hitung").classList.toggle("hide",t!=="hitung"); $("tab-riwayat").classList.toggle("hide",t!=="riwayat");
   $("bar").classList.toggle("hide",t!=="hitung"); if(t==="riwayat") muatRiwayat();
 });
 
@@ -448,7 +435,7 @@ function autoCari(inp,list,onPick){
   inp.addEventListener("input",()=>{clearTimeout(t);const q=inp.value.trim();
     if(q.length<2){list.classList.add("hide");return}
     t=setTimeout(async()=>{const my=++seq;
-      try{const rows=await api("/customer?q="+encodeURIComponent(q)); if(my!==seq) return;
+      try{const rows=await api("/customer?q="+encodeURIComponent(q)+(inp._zona?"&zona="+encodeURIComponent(inp._zona()):"")); if(my!==seq) return;
         list.innerHTML=rows.length?rows.map((c,i)=>`<div data-i="${i}"><b>${esc(c.nama)}</b><small>${esc(c.kode)} · ${esc(alamatCust(c))}</small></div>`).join(""):'<div style="cursor:default"><small>Tidak ditemukan di customer list</small></div>';
         list._rows=rows; list.classList.remove("hide");
       }catch(e){list.innerHTML='<div><small>Gagal memuat (cek sinyal)</small></div>';list.classList.remove("hide")}
@@ -466,24 +453,26 @@ function pilihCust(c,dariDraft){
 function gantiCust(){selCust=null;$("outlet").value="";$("custCard").classList.add("hide");$("outletBox").classList.remove("hide");simpanDraft()}
 $("custGanti").onclick=()=>{gantiCust();$("outlet").focus()};
 $("outlet").addEventListener("input",()=>{selCust=null});
+$("outlet")._zona=()=>$("promotor").value;
 autoCari($("outlet"),$("outletList"),pilihCust);
 
-/* ---------- histori toko ---------- */
-autoCari($("tkCari"),$("tkList"),c=>{$("tkCari").value=c.nama;muatHistori(c)});
-async function muatHistori(c){
-  $("tkHasil").className=""; $("tkHasil").innerHTML="Memuat…";
-  try{
-    const h=await api("/customer/history?kode="+encodeURIComponent(c.kode));
-    const cu=h.customer||c, tgl=w=>new Date(w).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"2-digit"});
-    const totRp=h.produk.reduce((a,p)=>a+Number(p.total_rp),0), totPak=h.produk.reduce((a,p)=>a+p.total_pak,0);
-    let s=`<div class="cust" style="margin-top:0"><div class="i"><span class="kd">${esc(cu.kode)}</span><b>${esc(cu.nama)}</b><small>${esc(alamatCust(cu))}</small></div></div>`;
-    if(!h.nota.length){$("tkHasil").innerHTML=s+'<div class="kosong">Belum ada nota untuk toko ini</div>';return}
-    s+=`<div class="row" style="margin:10px 0"><div><div class="muted">Total nota</div><b>${h.nota.length}${h.nota.length>=30?"+":""}</b></div><div><div class="muted">Total pak</div><b>${angka(totPak)}</b></div><div><div class="muted">Total Rp</div><b>${angka(totRp)}</b></div></div>`;
-    s+=`<h2 style="margin-top:6px">Rokok yang diambil</h2>`+h.produk.map(p=>`<div class="tprod"><div>${esc(p.nama_produk)}<small>${p.jml_nota}x nota · terakhir ${tgl(p.terakhir)}</small></div><div style="text-align:right"><b>${angka(p.total_pak)} pak</b><small>${p.total_pak>=10?"≈ "+(p.total_pak/10).toLocaleString("id-ID")+" slof · ":""}Rp ${angka(p.total_rp)}</small></div></div>`).join("");
-    s+=`<h2 style="margin-top:14px">Nota terakhir</h2>`+h.nota.map(n=>`<div class="hist"><div style="display:flex;justify-content:space-between"><b>${tgl(n.waktu)}</b><b style="color:var(--hijau)">${rp(n.total)}</b></div><div class="muted">${esc(n.no_nota)} · ${esc(n.promotor)}</div><div class="muted">${(n.items||[]).map(i=>esc(i.nama)+" "+i.qty+" "+lblSat(i.satuan)).join(", ")}</div></div>`).join("");
-    $("tkHasil").innerHTML=s;
-  }catch(e){$("tkHasil").innerHTML='<div class="err">Gagal memuat histori: '+esc(e.message)+'</div>'}
+/* ---------- zona promotor (Sales Group) ---------- */
+const ZONA_DEFAULT=["Gresik","Sidoarjo Barat","Sidoarjo Timur","Surabaya Barat","Surabaya Timur"];
+function isiZona(list){
+  const cur=localStorage.getItem("tu_promotor")||"";
+  $("promotor").innerHTML='<option value="">— Pilih zona —</option>'+list.map(z=>`<option ${z===cur?"selected":""}>${esc(z)}</option>`).join("");
+  cekZona();
 }
+function cekZona(){
+  const ada=!!$("promotor").value;
+  $("outlet").disabled=!ada; $("outlet").placeholder=ada?"🔍 Ketik nama toko / kode di zona "+$("promotor").value:"Pilih zona promotor dulu";
+}
+$("promotor").addEventListener("change",()=>{
+  if(selCust && selCust.sales_group!==$("promotor").value) gantiCust();
+  $("outlet").value=""; cekZona(); simpanDraft();
+});
+isiZona(ZONA_DEFAULT);
+api("/zona").then(r=>{if(r&&r.length) isiZona(r.map(x=>x.zona))}).catch(()=>{});
 
 $("versi").textContent = window.HARGA_VERSI;
 muatDraft(); refresh(); muatProduk(); sinkronPending();

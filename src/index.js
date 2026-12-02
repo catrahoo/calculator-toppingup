@@ -60,9 +60,16 @@ export default {
         const q = (url.searchParams.get('q') || '').trim().toLowerCase();
         if (q.length < 2) return json([]);
         const like = '%' + q.replace(/[%_]/g, '') + '%';
+        const zona = url.searchParams.get('zona') || null;
         const rows = await sql`SELECT kode,nama,alamat,kelurahan,kecamatan,kota,hp,sales_group FROM customer
-          WHERE aktif AND (lower(nama) LIKE ${like} OR kode LIKE ${like})
+          WHERE aktif AND (${zona}::text IS NULL OR sales_group = ${zona}) AND (lower(nama) LIKE ${like} OR kode LIKE ${like})
           ORDER BY (lower(nama) LIKE ${q.replace(/[%_]/g, '') + '%'}) DESC, nama LIMIT 25`;
+        return json(rows);
+      }
+
+      // daftar zona promotor (Sales Group customer aktif)
+      if (url.pathname === '/api/zona' && req.method === 'GET') {
+        const rows = await sql`SELECT sales_group zona, count(*)::int n FROM customer WHERE aktif AND sales_group IS NOT NULL GROUP BY 1 ORDER BY 1`;
         return json(rows);
       }
 
