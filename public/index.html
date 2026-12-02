@@ -28,6 +28,16 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 .prod .nm{flex:1;min-width:0}
 .prod .nm b{display:block;font-size:14.5px;font-weight:600}
 .prod .nm small{color:var(--abu);font-size:12px}
+:root{--pak:#1d4ed8;--pakbg:#dbeafe;--slof:#c2410c;--slofbg:#ffedd5}
+.harga{display:flex;gap:6px;margin-top:6px}
+.chip{flex:1;border:0;border-radius:9px;padding:7px 8px;text-align:left;font-weight:800;font-size:14px;line-height:1.15}
+.chip small{display:block;font-size:10px;font-weight:700;letter-spacing:.6px;opacity:.85}
+.chip.pak{background:var(--pakbg);color:var(--pak)}
+.chip.slof{background:var(--slofbg);color:var(--slof)}
+.chip.on{box-shadow:inset 0 0 0 2px currentColor}
+.sat{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:6px;margin-right:4px}
+.sat.pak{background:var(--pakbg);color:var(--pak)}
+.sat.slof{background:var(--slofbg);color:var(--slof)}
 .badge{display:inline-block;background:#facc15;color:#422006;font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:middle}
 .qtyon{background:var(--muda)}
 .btn{border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:700;cursor:pointer}
@@ -53,6 +63,8 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 .seg{display:flex;gap:6px}
 .seg button{flex:1;padding:10px;border-radius:9px;border:1.5px solid var(--garis);background:#fff;font-weight:700;font-size:14px}
 .seg button.on{border-color:var(--hijau2);background:var(--muda);color:var(--hijau)}
+.seg button[data-s=pak]{color:var(--pak)} .seg button[data-s=pak].on{border-color:var(--pak);background:var(--pakbg)}
+.seg button[data-s=slof]{color:var(--slof)} .seg button[data-s=slof].on{border-color:var(--slof);background:var(--slofbg)}
 .seg button small{display:block;font-weight:400;font-size:11px;color:var(--abu)}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;display:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;transform:translateY(110%);transition:transform .2s;max-height:90vh;overflow:auto}
@@ -180,7 +192,7 @@ const CFG = window.APP_CONFIG || {};
 const $ = id => document.getElementById(id);
 const rp = n => "Rp " + Math.round(n).toLocaleString("id-ID");
 const angka = n => Math.round(n).toLocaleString("id-ID");
-const SATUAN = [["pak","Pak","harga_pak"],["slof","Slof","harga_slof"],["bal","Bal","harga_bal"]];
+const SATUAN = [["pak","Pak","harga_pak"],["slof","Slof","harga_slof"]];
 let PRODUK = window.PRODUK_DEFAULT.slice();
 let cart = [];            // {kode,nama,satuan,qty,harga}
 let sp = null;            // state sheet produk
@@ -197,7 +209,7 @@ const pakaiDB = () => !!CFG.API;
 function simpanDraft(){localStorage.setItem("tu_draft",JSON.stringify({cart,outlet:$("outlet").value,hp:$("hp").value}));localStorage.setItem("tu_promotor",$("promotor").value)}
 function muatDraft(){
   $("promotor").value = localStorage.getItem("tu_promotor")||"";
-  try{const d=JSON.parse(localStorage.getItem("tu_draft")||"{}");cart=d.cart||[];$("outlet").value=d.outlet||"";$("hp").value=d.hp||""}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem("tu_draft")||"{}");cart=(d.cart||[]).filter(c=>SATUAN.some(s=>s[0]===c.satuan));$("outlet").value=d.outlet||"";$("hp").value=d.hp||""}catch(e){}
 }
 
 /* ---------- produk ---------- */
@@ -217,17 +229,19 @@ function renderDaftar(){
   if(!list.length){$("daftar").innerHTML='<div class="kosong">Produk tidak ditemukan</div>';return}
   $("daftar").innerHTML = list.map(p=>{
     const n = cart.filter(c=>c.kode===p.kode).length;
-    return `<div class="prod ${n?'qtyon':''}" data-k="${p.kode}">
-      <div class="nm"><b>${p.nama}${p.baru?'<span class="badge">BARU</span>':''}</b>
-      <small>Pak ${angka(p.harga_pak)} · Slof ${angka(p.harga_slof)} · Bal ${angka(p.harga_bal)}</small></div>
-      <button class="btn add ${n?'has':''}">${n?'✓ Ubah':'+ Tambah'}</button></div>`;
+    const chip = (k,l,f) => { const c=cart.find(x=>x.kode===p.kode&&x.satuan===k);
+      return `<button class="chip ${k} ${c?'on':''}" data-s="${k}"><small>${l}${c?' · '+c.qty+' DI NOTA':''}</small>${angka(p[f])}</button>`; };
+    return `<div class="prod ${n?'qtyon':''}" data-k="${p.kode}" style="display:block">
+      <div class="nm"><b>${p.nama}${p.baru?'<span class="badge">BARU</span>':''}</b><small>Pita ${p.pita}</small></div>
+      <div class="harga">${chip("pak","PAK","harga_pak")}${chip("slof","SLOF","harga_slof")}</div></div>`;
   }).join("");
 }
 $("daftar").addEventListener("click",e=>{
   const row=e.target.closest(".prod"); if(!row) return;
   const p=PRODUK.find(x=>x.kode===row.dataset.k);
-  const ada=cart.findIndex(c=>c.kode===p.kode);
-  bukaProduk(p, ada>=0?ada:null);
+  const ch=e.target.closest(".chip"); const sat=ch?ch.dataset.s:"pak";
+  const ada=cart.findIndex(c=>c.kode===p.kode&&c.satuan===sat);
+  bukaProduk(p, ada>=0?ada:null, sat);
 });
 $("cari").addEventListener("input",renderDaftar);
 
@@ -236,9 +250,9 @@ function bukaSheet(id){$("bg").style.display="block";document.querySelectorAll("
 function tutupSheet(){$("bg").style.display="none";document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("on"))}
 $("bg").onclick=tutupSheet;
 
-function bukaProduk(p, idx){
+function bukaProduk(p, idx, sat){
   const c = idx!=null ? cart[idx] : null;
-  sp = {p, idx, satuan: c?c.satuan:"pak", qty: c?c.qty:1};
+  sp = {p, idx, satuan: c?c.satuan:(sat||"pak"), qty: c?c.qty:1};
   $("spNama").innerHTML = p.nama + (p.baru?'<span class="badge">BARU</span>':'');
   $("spPita").textContent = "Pita " + p.pita;
   $("spHapus").classList.toggle("hide", idx==null);
@@ -274,7 +288,7 @@ const total = () => cart.reduce((a,c)=>a+c.harga*c.qty,0);
 function refresh(){
   if(!cart.length) $("keranjang").innerHTML='<div class="kosong">Belum ada item. Pilih produk di bawah 👇</div>';
   else $("keranjang").innerHTML = cart.map((c,i)=>`<div class="line" data-i="${i}">
-    <div class="nm">${c.nama}<small>${c.qty} ${lblSat(c.satuan)} × ${angka(c.harga)}</small></div>
+    <div class="nm">${c.nama}<small><span class="sat ${c.satuan}">${c.qty} ${lblSat(c.satuan).toUpperCase()}</span>× ${angka(c.harga)}</small></div>
     <div class="sub">${angka(c.harga*c.qty)}</div></div>`).join("");
   $("tot").textContent = rp(total());
   $("totInfo").textContent = cart.length + " item · " + ringkasQty();
