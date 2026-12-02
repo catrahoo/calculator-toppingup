@@ -30,7 +30,13 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 .prod .nm small{color:var(--abu);font-size:12px}
 :root{--pak:#1d4ed8;--pakbg:#dbeafe;--slof:#c2410c;--slofbg:#ffedd5}
 .harga{display:flex;gap:6px;margin-top:6px}
-.chip{flex:1;border:0;border-radius:9px;padding:7px 8px;text-align:left;font-weight:800;font-size:14px;line-height:1.15}
+.chip{flex:1;border:0;border-radius:9px;padding:7px 8px;text-align:left;font-weight:800;font-size:14px;line-height:1.15;display:flex;align-items:center;gap:6px;cursor:pointer}
+.chip .ct{flex:1;min-width:0}
+.chip .plus{flex:0 0 30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#fff;line-height:1}
+.chip.pak .plus{background:var(--pak)}
+.chip.slof .plus{background:var(--slof)}
+.chip.on .plus{font-size:14px}
+.chip:active{transform:scale(.97)}
 .chip small{display:block;font-size:10px;font-weight:700;letter-spacing:.6px;opacity:.85}
 .chip.pak{background:var(--pakbg);color:var(--pak)}
 .chip.slof{background:var(--slofbg);color:var(--slof)}
@@ -230,7 +236,7 @@ function renderDaftar(){
   $("daftar").innerHTML = list.map(p=>{
     const n = cart.filter(c=>c.kode===p.kode).length;
     const chip = (k,l,f) => { const c=cart.find(x=>x.kode===p.kode&&x.satuan===k);
-      return `<button class="chip ${k} ${c?'on':''}" data-s="${k}"><small>${l}${c?' · '+c.qty+' DI NOTA':''}</small>${angka(p[f])}</button>`; };
+      return `<button class="chip ${k} ${c?'on':''}" data-s="${k}"><span class="ct"><small>${l}${c?' · '+c.qty+' DI NOTA':''}</small>${angka(p[f])}</span><span class="plus">${c?'✎':'+'}</span></button>`; };
     return `<div class="prod ${n?'qtyon':''}" data-k="${p.kode}" style="display:block">
       <div class="nm"><b>${p.nama}${p.baru?'<span class="badge">BARU</span>':''}</b><small>Pita ${p.pita}</small></div>
       <div class="harga">${chip("pak","PAK","harga_pak")}${chip("slof","SLOF","harga_slof")}</div></div>`;
