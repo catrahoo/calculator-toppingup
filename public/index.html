@@ -415,10 +415,10 @@ $("snKirim").onclick=async()=>{
   if(!ttdData.toko) return toast("TTD toko belum diisi");
   if(!n.siap||!n.blob){ toast("Menyiapkan nota…"); return perbaruiPreview(); }
   const ok=await kirimGambar(); if(!ok) return;
-  if(!n.tersimpan){ n.tersimpan=true; const sv=await simpanNota(n);
-    $("ssInfo").textContent=n.no+" · "+n.outlet+" · "+rp(n.total)+(sv?" · tersimpan di server":" · tersimpan di HP (akan disinkron)");
-    sinkronPending(); }
-  bukaSheet("shSelesai");
+  // langsung kembali ke form awal; simpan ke server berjalan di belakang
+  const outlet=n.outlet;
+  if(!n.tersimpan){ n.tersimpan=true; simpanNota(n).then(sv=>{ if(!sv) toast("Sinyal lemah — nota disimpan di HP, sinkron otomatis"); sinkronPending(); }); }
+  setTimeout(()=>{ $("ssBaru").onclick(); toast("✓ Nota "+outlet+" terkirim"); },300);
 };
 $("snChat").onclick=e=>{e.preventDefault();window.open("https://wa.me/"+notaTerakhir.hp,"_blank")};
 $("ssUlang").onclick=kirimGambar;
