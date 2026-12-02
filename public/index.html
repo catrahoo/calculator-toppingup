@@ -90,7 +90,7 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 .hide{display:none!important}
 .ttdwrap{display:flex;gap:8px}
 .ttdbox{flex:1;min-width:0}
-.ttdbox canvas{width:100%;height:130px;border:1.5px dashed #9ca3af;border-radius:10px;background:#fff;touch-action:none;display:block}
+.ttdbox canvas{width:100%;height:200px;border:1.5px dashed #9ca3af;border-radius:10px;background:#fff;touch-action:none;display:block}
 .ttdbox .lb{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--abu);margin-bottom:4px}
 .ttdbox .lb button{border:0;background:none;color:var(--merah);font-size:12px;font-weight:700;padding:2px 4px}
 .ttdbox.ok canvas{border:1.5px solid var(--hijau2)}
@@ -200,10 +200,13 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
   <div class="muted" style="margin-bottom:8px">Dikirim ke WA toko <b id="snHp"></b></div>
   <img id="snImg" alt="Nota">
   <div class="gap"></div>
-  <div class="ttdwrap">
-    <div class="ttdbox" id="boxPromotor"><div class="lb">TTD Promotor <button type="button" data-clear="cvPromotor">Hapus</button></div><canvas id="cvPromotor"></canvas></div>
-    <div class="ttdbox" id="boxToko"><div class="lb">TTD Toko <button type="button" data-clear="cvToko">Hapus</button></div><canvas id="cvToko"></canvas></div>
+  <div class="ttdbox" id="ttdBox">
+    <div class="lb"><b id="ttdLabel" style="color:var(--hijau);font-size:14px">TTD Promotor</b> <button type="button" id="ttdHapus">Hapus</button></div>
+    <canvas id="cvTtd"></canvas>
+    <div class="gap"></div>
+    <button class="btn sek" id="ttdOk" type="button">OK, lanjut TTD Toko ➜</button>
   </div>
+  <div class="hide" id="ttdSelesai" style="text-align:center;font-size:14px;color:var(--hijau);font-weight:700">✓ TTD promotor &amp; toko lengkap · <a href="#" id="ttdUlang" style="color:var(--merah)">Ulangi TTD</a></div>
   <div class="gap"></div>
   <button class="btn wa" id="snKirim">📲 Kirim Nota via WA</button>
   <div class="muted" style="text-align:center;margin:8px 0">Toko belum ada di daftar chat WA? <a href="#" id="snChat" style="color:var(--hijau);font-weight:700">Buka chat toko</a></div>
@@ -372,7 +375,7 @@ $("btnNota").onclick=()=>{
   const waktu=new Date();
   notaTerakhir={no:noNota(waktu),waktu,promotor,outlet:selCust?selCust.nama:outlet,kode:selCust?selCust.kode:"",alamat:selCust?alamatCust(selCust):"",hp,items:cart.map(c=>({...c})),total:total(),ringkas:ringkasQty(),tersimpan:false};
   notaTerakhir.teks=teksNota(notaTerakhir);
-  TTD.cvPromotor.hapus(); TTD.cvToko.hapus();
+  mulaiTtd();
   $("snHp").textContent="+"+hp; $("snImg").removeAttribute("src");
   bukaSheet("shNota"); perbaruiPreview();
 };
@@ -380,8 +383,8 @@ let tPrev=null;
 function perbaruiPreview(){
   clearTimeout(tPrev);
   tPrev=setTimeout(async()=>{const n=notaTerakhir; if(!n) return;
-    n.ttd_promotor=TTD.cvPromotor.ada?TTD.cvPromotor.url():null; n.ttd_toko=TTD.cvToko.ada?TTD.cvToko.url():null;
-    const b=await buatGambar(n); n.blob=b; if(n.imgUrl) URL.revokeObjectURL(n.imgUrl); n.imgUrl=URL.createObjectURL(b); $("snImg").src=n.imgUrl; n.siap=TTD.cvPromotor.ada&&TTD.cvToko.ada;},250);
+    n.ttd_promotor=ttdData.promotor; n.ttd_toko=ttdData.toko;
+    const b=await buatGambar(n); n.blob=b; if(n.imgUrl) URL.revokeObjectURL(n.imgUrl); n.imgUrl=URL.createObjectURL(b); $("snImg").src=n.imgUrl; n.siap=!!(ttdData.promotor&&ttdData.toko);},150);
 }
 $("snTutup").onclick=tutupSheet;
 const linkWA = n => "https://wa.me/"+n.hp+"?text="+encodeURIComponent(`Nota SELL-IN ${n.no}\n${n.outlet}\nTotal ${rp(n.total)}`);
@@ -408,8 +411,8 @@ async function kirimGambar(){
 }
 $("snKirim").onclick=async()=>{
   const n=notaTerakhir;
-  if(!TTD.cvPromotor.ada) return toast("TTD promotor belum diisi");
-  if(!TTD.cvToko.ada) return toast("TTD toko belum diisi");
+  if(!ttdData.promotor) return toast("TTD promotor belum diisi");
+  if(!ttdData.toko) return toast("TTD toko belum diisi");
   if(!n.siap||!n.blob){ toast("Menyiapkan nota…"); return perbaruiPreview(); }
   const ok=await kirimGambar(); if(!ok) return;
   if(!n.tersimpan){ n.tersimpan=true; const sv=await simpanNota(n);
@@ -430,14 +433,27 @@ function padTtd(id){
   const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   cv.addEventListener("pointerdown",e=>{siap();tarik=true;cv.setPointerCapture(e.pointerId);[lx,ly]=pos(e);const g=cv.getContext("2d");g.beginPath();g.arc(lx,ly,1.2,0,7);g.fill();});
   cv.addEventListener("pointermove",e=>{if(!tarik)return;const[x,y]=pos(e),g=cv.getContext("2d");g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();lx=x;ly=y;st.ada=true;box.classList.add("ok");});
-  ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>{if(tarik){tarik=false;perbaruiPreview();}}));
+  ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>tarik=false));
   st.hapus=()=>{const g=cv.getContext("2d");g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.restore();st.ada=false;box.classList.remove("ok");};
   st.url=()=>cv.toDataURL("image/png");
   st.cv=cv; window.addEventListener("resize",siap); setTimeout(siap,0);
   TTD[id]=st;
 }
-padTtd("cvPromotor"); padTtd("cvToko");
-document.querySelectorAll("[data-clear]").forEach(b=>b.onclick=()=>{TTD[b.dataset.clear].hapus();perbaruiPreview();});
+padTtd("cvTtd");
+// TTD bergantian: promotor dulu, lalu toko (satu kolom lebar)
+const ttdData={promotor:null,toko:null}; let ttdStep="promotor";
+function mulaiTtd(){ttdData.promotor=null;ttdData.toko=null;ttdStep="promotor";TTD.cvTtd.hapus();
+  $("ttdLabel").textContent="TTD Promotor";$("ttdOk").textContent="OK, lanjut TTD Toko ➜";
+  $("ttdBox").classList.remove("hide");$("ttdSelesai").classList.add("hide");$("snKirim").style.opacity=.5;}
+$("ttdHapus").onclick=()=>TTD.cvTtd.hapus();
+$("ttdOk").onclick=()=>{
+  if(!TTD.cvTtd.ada) return toast(ttdStep==="promotor"?"TTD promotor belum diisi":"TTD toko belum diisi");
+  if(ttdStep==="promotor"){ttdData.promotor=TTD.cvTtd.url();TTD.cvTtd.hapus();ttdStep="toko";
+    $("ttdLabel").textContent="TTD Toko";$("ttdOk").textContent="OK, selesai ✓";toast("TTD promotor tersimpan, lanjut TTD toko");}
+  else{ttdData.toko=TTD.cvTtd.url();$("ttdBox").classList.add("hide");$("ttdSelesai").classList.remove("hide");$("snKirim").style.opacity=1;}
+  perbaruiPreview();
+};
+$("ttdUlang").onclick=e=>{e.preventDefault();mulaiTtd();perbaruiPreview();};
 
 /* ---------- gambar nota (JPG) ---------- */
 function muatImg(src){return new Promise(r=>{if(!src) return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;})}
@@ -455,7 +471,7 @@ async function buatGambar(n){
   g.fillStyle="#fff";g.fillRect(0,0,W,H);
   g.fillStyle="#0f5132";g.fillRect(0,0,W,96);
   g.fillStyle="#fff";g.font="bold 28px "+F;g.fillText("NOTA TOPPING UP",P,46);
-  g.font="16px "+F;g.fillText((CFG.NAMA_PERUSAHAAN||"")+" · Harga 2",P,74);
+  g.font="16px "+F;g.fillText(CFG.NAMA_PERUSAHAAN||"",P,74);
   let y=130;g.fillStyle="#111";
   for(const [k,bs] of infoBaris){g.font="15px "+F;g.fillStyle="#6b7280";g.fillText(k,P,y);g.font="bold 16px "+F;g.fillStyle="#111";bs.forEach((b,i)=>g.fillText(b,P+130,y+i*24));y+=bs.length*24;}
   y+=10;g.fillStyle="#e8f5ee";g.fillRect(P,y,W-2*P,40);
@@ -470,15 +486,16 @@ async function buatGambar(n){
   y+=40;
   const [ip,it]=await Promise.all([muatImg(n.ttd_promotor),muatImg(n.ttd_toko)]);
   const bw=(W-2*P-20)/2;
-  [[ip,"Promotor ("+n.promotor+")",P],[it,"Toko: "+n.outlet,P+bw+20]].forEach(([im,lb,x])=>{
+  [[ip,"Promotor",P],[it,"Toko",P+bw+20]].forEach(([im,lb,x])=>{
     g.strokeStyle="#d1d5db";g.strokeRect(x,y,bw,170);
-    if(im){const s=Math.min((bw-20)/im.width,140/im.height);g.drawImage(im,x+(bw-im.width*s)/2,y+10+(140-im.height*s)/2,im.width*s,im.height*s);}
-    g.font="14px "+F;g.fillStyle="#374151";g.textAlign="center";g.fillText(bungkus(g,lb,bw-10)[0],x+bw/2,y+195);g.textAlign="left";});
-  y+=225;g.font="12px "+F;g.fillStyle="#9ca3af";g.fillText("Nota digital — dibuat "+tgl+" · Calculator ToppingUP",P,y);
+    g.font="12px "+F;g.fillStyle="#9ca3af";g.fillText(lb,x+8,y+18);
+    if(im){const s=Math.min((bw-20)/im.width,140/im.height);g.drawImage(im,x+(bw-im.width*s)/2,y+20+(140-im.height*s)/2,im.width*s,im.height*s);}
+    g.font="14px "+F;g.fillStyle="#374151";g.textAlign="center";g.fillText(tgl,x+bw/2,y+195);g.textAlign="left";});
+  y+=205;
   const out=document.createElement("canvas");out.width=W;out.height=Math.min(H,y+28);out.getContext("2d").drawImage(cv,0,0);
   return await new Promise(r=>out.toBlob(r,"image/jpeg",0.9));
 }
-$("ssBaru").onclick=()=>{if(notaTerakhir&&notaTerakhir.imgUrl){URL.revokeObjectURL(notaTerakhir.imgUrl);notaTerakhir.blob=null;notaTerakhir.imgUrl=null;}$("snImg").removeAttribute("src");cart=[];gantiCust();TTD.cvPromotor.hapus();TTD.cvToko.hapus();$("outlet").value="";$("hp").value="";$("cari").value="";tutupSheet();refresh();window.scrollTo(0,0)};
+$("ssBaru").onclick=()=>{if(notaTerakhir&&notaTerakhir.imgUrl){URL.revokeObjectURL(notaTerakhir.imgUrl);notaTerakhir.blob=null;notaTerakhir.imgUrl=null;}$("snImg").removeAttribute("src");cart=[];gantiCust();mulaiTtd();$("outlet").value="";$("hp").value="";$("cari").value="";tutupSheet();refresh();window.scrollTo(0,0)};
 
 async function sinkronPending(){
   if(!pakaiDB()||!navigator.onLine) return;
