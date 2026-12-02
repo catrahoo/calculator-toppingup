@@ -88,6 +88,21 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 .toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;display:none;max-width:90%}
 .credit{text-align:center;color:var(--abu);font-size:11px;margin:16px 0 6px}
 .hide{display:none!important}
+.ac{position:relative}
+.aclist{position:absolute;left:0;right:0;top:100%;z-index:25;background:#fff;border:1px solid var(--garis);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:320px;overflow:auto;margin-top:4px}
+.aclist div{padding:9px 12px;border-bottom:1px solid var(--garis);cursor:pointer}
+.aclist div:last-child{border-bottom:0}
+.aclist div:active,.aclist div:hover{background:var(--muda)}
+.aclist b{font-size:14px;display:block}
+.aclist small{color:var(--abu);font-size:12px}
+.cust{background:var(--muda);border:1.5px solid var(--hijau2);border-radius:10px;padding:10px 12px;margin-top:6px;display:flex;gap:10px;align-items:flex-start}
+.cust .i{flex:1;min-width:0}
+.cust .i b{display:block;font-size:15px}
+.cust .i small{display:block;color:#374151;font-size:12.5px}
+.cust .kd{display:inline-block;background:var(--hijau);color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;margin-bottom:3px}
+.cust button{border:0;background:#fff;color:var(--hijau);border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px}
+.tprod{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed var(--garis);font-size:14px}
+.tprod small{display:block;color:var(--abu);font-size:12px}
 .err{color:var(--merah);font-size:12px;margin-top:3px}
 </style>
 </head>
@@ -99,6 +114,7 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
     <div class="tabs">
       <button class="on" data-tab="hitung">Hitung Nota</button>
       <button data-tab="riwayat">Riwayat</button>
+      <button data-tab="toko">Histori Toko</button>
     </div>
   </header>
 
@@ -108,8 +124,12 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
       <h2>Data Outlet</h2>
       <label>Nama Promotor</label>
       <input id="promotor" placeholder="Nama promotor" autocomplete="name">
-      <label>Nama Outlet</label>
-      <input id="outlet" placeholder="Nama toko / outlet">
+      <label>Outlet (cari nama / kode customer)</label>
+      <div class="ac" id="outletBox">
+        <input id="outlet" placeholder="🔍 Ketik nama toko / kode customer" autocomplete="off">
+        <div class="aclist hide" id="outletList"></div>
+      </div>
+      <div class="cust hide" id="custCard"><div class="i" id="custInfo"></div><button type="button" id="custGanti">Ganti</button></div>
       <label>No. HP / WA Outlet</label>
       <input id="hp" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
       <div class="err hide" id="hpErr">Nomor HP tidak valid</div>
@@ -130,6 +150,18 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
       <h2>Riwayat Nota</h2>
       <div class="muted" id="histInfo"></div>
       <div id="riwayat"><div class="kosong">Memuat…</div></div>
+    </div>
+  </section>
+
+  <!-- TAB HISTORI TOKO -->
+  <section id="tab-toko" class="hide">
+    <div class="card">
+      <h2>Histori Selling Toko</h2>
+      <div class="ac">
+        <input id="tkCari" placeholder="🔍 Cari nama toko / kode customer" autocomplete="off">
+        <div class="aclist hide" id="tkList"></div>
+      </div>
+      <div id="tkHasil" class="muted" style="margin-top:10px">Pilih toko untuk melihat rokok apa saja yang diambil.</div>
     </div>
   </section>
 
@@ -212,10 +244,10 @@ function api(path, opt={}){
 const pakaiDB = () => !!CFG.API;
 
 /* ---------- simpan draft lokal ---------- */
-function simpanDraft(){localStorage.setItem("tu_draft",JSON.stringify({cart,outlet:$("outlet").value,hp:$("hp").value}));localStorage.setItem("tu_promotor",$("promotor").value)}
+function simpanDraft(){localStorage.setItem("tu_draft",JSON.stringify({cart,outlet:$("outlet").value,hp:$("hp").value,cust:selCust}));localStorage.setItem("tu_promotor",$("promotor").value)}
 function muatDraft(){
   $("promotor").value = localStorage.getItem("tu_promotor")||"";
-  try{const d=JSON.parse(localStorage.getItem("tu_draft")||"{}");cart=(d.cart||[]).filter(c=>SATUAN.some(s=>s[0]===c.satuan));$("outlet").value=d.outlet||"";$("hp").value=d.hp||""}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem("tu_draft")||"{}");cart=(d.cart||[]).filter(c=>SATUAN.some(s=>s[0]===c.satuan));$("outlet").value=d.outlet||"";$("hp").value=d.hp||"";if(d.cust) pilihCust(d.cust,true)}catch(e){}
 }
 
 /* ---------- produk ---------- */
@@ -289,7 +321,7 @@ $("spOk").onclick=()=>{
 $("spHapus").onclick=()=>{cart.splice(sp.idx,1);tutupSheet();refresh()};
 
 /* ---------- keranjang ---------- */
-const lblSat = s => SATUAN.find(x=>x[0]===s)[1];
+const lblSat = s => (SATUAN.find(x=>x[0]===s)||[s,s])[1];
 const total = () => cart.reduce((a,c)=>a+c.harga*c.qty,0);
 function refresh(){
   if(!cart.length) $("keranjang").innerHTML='<div class="kosong">Belum ada item. Pilih produk di bawah 👇</div>';
@@ -325,7 +357,7 @@ function teksNota(n){
   const p=v=>String(v).padStart(2,"0"), t=n.waktu;
   const tgl=p(t.getDate())+"/"+p(t.getMonth()+1)+"/"+t.getFullYear()+" "+p(t.getHours())+":"+p(t.getMinutes());
   const garis="--------------------------------";
-  let s=`*NOTA TOPPING UP*\n${CFG.NAMA_PERUSAHAAN||""}\n${garis}\nNo     : ${n.no}\nTgl    : ${tgl}\nOutlet : ${n.outlet}\nPromotor: ${n.promotor}\n${garis}\n`;
+  let s=`*NOTA TOPPING UP*\n${CFG.NAMA_PERUSAHAAN||""}\n${garis}\nNo     : ${n.no}\nTgl    : ${tgl}\nKode   : ${n.kode||"-"}\nOutlet : ${n.outlet}\nAlamat : ${n.alamat||"-"}\nPromotor: ${n.promotor}\n${garis}\n`;
   n.items.forEach((c,i)=>{ s+=`${i+1}. ${c.nama}\n   ${c.qty} ${lblSat(c.satuan)} x ${angka(c.harga)} = ${angka(c.qty*c.harga)}\n`; });
   s+=`${garis}\nJumlah : ${n.ringkas}\n*TOTAL  : ${rp(n.total)}*\n${garis}\nHarga sesuai daftar Harga 2.\nTerima kasih 🙏`;
   return s;
@@ -335,10 +367,11 @@ $("btnNota").onclick=()=>{
   const promotor=$("promotor").value.trim(), outlet=$("outlet").value.trim(), hp=normHp($("hp").value);
   $("hpErr").classList.toggle("hide",!!hp);
   if(!promotor) {$("promotor").focus();return toast("Isi nama promotor")}
-  if(!outlet) {$("outlet").focus();return toast("Isi nama outlet")}
+  if(!outlet) {$("outlet").focus();return toast("Pilih outlet dari customer list")}
+  if(!selCust && !confirm("Outlet tidak dipilih dari customer list, histori toko tidak tercatat. Lanjut?")) {$("outlet").focus();return}
   if(!hp) {$("hp").focus();window.scrollTo(0,0);return toast("No HP outlet tidak valid")}
   const waktu=new Date();
-  notaTerakhir={no:noNota(waktu),waktu,promotor,outlet,hp,items:cart.map(c=>({...c})),total:total(),ringkas:ringkasQty(),tersimpan:false};
+  notaTerakhir={no:noNota(waktu),waktu,promotor,outlet:selCust?selCust.nama:outlet,kode:selCust?selCust.kode:"",alamat:selCust?alamatCust(selCust):"",hp,items:cart.map(c=>({...c})),total:total(),ringkas:ringkasQty(),tersimpan:false};
   notaTerakhir.teks=teksNota(notaTerakhir);
   $("snHp").textContent="+"+hp; $("snTeks").textContent=notaTerakhir.teks;
   bukaSheet("shNota");
@@ -348,7 +381,7 @@ $("snSalin").onclick=async()=>{try{await navigator.clipboard.writeText(notaTerak
 const linkWA = n => "https://wa.me/"+n.hp+"?text="+encodeURIComponent(n.teks);
 
 async function simpanNota(n){
-  const row={no_nota:n.no,waktu:n.waktu.toISOString(),promotor:n.promotor,outlet:n.outlet,hp_outlet:n.hp,items:n.items,total:n.total,teks_nota:n.teks};
+  const row={no_nota:n.no,waktu:n.waktu.toISOString(),promotor:n.promotor,outlet:n.outlet,kode_customer:n.kode||null,alamat:n.alamat||null,hp_outlet:n.hp,items:n.items,total:n.total,teks_nota:n.teks};
   // simpan lokal juga
   const lok=JSON.parse(localStorage.getItem("tu_riwayat")||"[]"); lok.unshift({...row,sinkron:false}); localStorage.setItem("tu_riwayat",JSON.stringify(lok.slice(0,100)));
   if(!pakaiDB()) return false;
@@ -368,7 +401,7 @@ $("snKirim").onclick=async()=>{
   bukaSheet("shSelesai");
 };
 $("ssUlang").onclick=()=>window.open(linkWA(notaTerakhir),"_blank");
-$("ssBaru").onclick=()=>{cart=[];$("outlet").value="";$("hp").value="";$("cari").value="";tutupSheet();refresh();window.scrollTo(0,0)};
+$("ssBaru").onclick=()=>{cart=[];gantiCust();$("outlet").value="";$("hp").value="";$("cari").value="";tutupSheet();refresh();window.scrollTo(0,0)};
 
 async function sinkronPending(){
   if(!pakaiDB()||!navigator.onLine) return;
@@ -402,9 +435,55 @@ async function muatRiwayat(){
 /* ---------- tabs ---------- */
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  const t=b.dataset.tab; $("tab-hitung").classList.toggle("hide",t!=="hitung"); $("tab-riwayat").classList.toggle("hide",t!=="riwayat");
+  const t=b.dataset.tab; $("tab-hitung").classList.toggle("hide",t!=="hitung"); $("tab-riwayat").classList.toggle("hide",t!=="riwayat"); $("tab-toko").classList.toggle("hide",t!=="toko");
   $("bar").classList.toggle("hide",t!=="hitung"); if(t==="riwayat") muatRiwayat();
 });
+
+/* ---------- customer list ---------- */
+let selCust=null;
+const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const alamatCust=c=>[c.alamat,c.kelurahan,c.kecamatan,c.kota].filter(Boolean).join(", ");
+function autoCari(inp,list,onPick){
+  let t=null,seq=0;
+  inp.addEventListener("input",()=>{clearTimeout(t);const q=inp.value.trim();
+    if(q.length<2){list.classList.add("hide");return}
+    t=setTimeout(async()=>{const my=++seq;
+      try{const rows=await api("/customer?q="+encodeURIComponent(q)); if(my!==seq) return;
+        list.innerHTML=rows.length?rows.map((c,i)=>`<div data-i="${i}"><b>${esc(c.nama)}</b><small>${esc(c.kode)} · ${esc(alamatCust(c))}</small></div>`).join(""):'<div style="cursor:default"><small>Tidak ditemukan di customer list</small></div>';
+        list._rows=rows; list.classList.remove("hide");
+      }catch(e){list.innerHTML='<div><small>Gagal memuat (cek sinyal)</small></div>';list.classList.remove("hide")}
+    },250)});
+  list.addEventListener("click",e=>{const d=e.target.closest("[data-i]");if(!d)return;list.classList.add("hide");onPick(list._rows[+d.dataset.i])});
+  document.addEventListener("click",e=>{if(!list.contains(e.target)&&e.target!==inp) list.classList.add("hide")});
+}
+function pilihCust(c,dariDraft){
+  selCust=c; $("outlet").value=c.nama;
+  $("custInfo").innerHTML=`<span class="kd">${esc(c.kode)}</span><b>${esc(c.nama)}</b><small>${esc(alamatCust(c))}</small>${c.sales_group?`<small>${esc(c.sales_group)}</small>`:""}`;
+  $("outletBox").classList.add("hide"); $("custCard").classList.remove("hide");
+  if(!dariDraft && c.hp && !$("hp").value.trim()) $("hp").value="0"+String(c.hp).replace(/^62/,"");
+  if(!dariDraft) simpanDraft();
+}
+function gantiCust(){selCust=null;$("outlet").value="";$("custCard").classList.add("hide");$("outletBox").classList.remove("hide");simpanDraft()}
+$("custGanti").onclick=()=>{gantiCust();$("outlet").focus()};
+$("outlet").addEventListener("input",()=>{selCust=null});
+autoCari($("outlet"),$("outletList"),pilihCust);
+
+/* ---------- histori toko ---------- */
+autoCari($("tkCari"),$("tkList"),c=>{$("tkCari").value=c.nama;muatHistori(c)});
+async function muatHistori(c){
+  $("tkHasil").className=""; $("tkHasil").innerHTML="Memuat…";
+  try{
+    const h=await api("/customer/history?kode="+encodeURIComponent(c.kode));
+    const cu=h.customer||c, tgl=w=>new Date(w).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"2-digit"});
+    const totRp=h.produk.reduce((a,p)=>a+Number(p.total_rp),0), totPak=h.produk.reduce((a,p)=>a+p.total_pak,0);
+    let s=`<div class="cust" style="margin-top:0"><div class="i"><span class="kd">${esc(cu.kode)}</span><b>${esc(cu.nama)}</b><small>${esc(alamatCust(cu))}</small></div></div>`;
+    if(!h.nota.length){$("tkHasil").innerHTML=s+'<div class="kosong">Belum ada nota untuk toko ini</div>';return}
+    s+=`<div class="row" style="margin:10px 0"><div><div class="muted">Total nota</div><b>${h.nota.length}${h.nota.length>=30?"+":""}</b></div><div><div class="muted">Total pak</div><b>${angka(totPak)}</b></div><div><div class="muted">Total Rp</div><b>${angka(totRp)}</b></div></div>`;
+    s+=`<h2 style="margin-top:6px">Rokok yang diambil</h2>`+h.produk.map(p=>`<div class="tprod"><div>${esc(p.nama_produk)}<small>${p.jml_nota}x nota · terakhir ${tgl(p.terakhir)}</small></div><div style="text-align:right"><b>${angka(p.total_pak)} pak</b><small>${p.total_pak>=10?"≈ "+(p.total_pak/10).toLocaleString("id-ID")+" slof · ":""}Rp ${angka(p.total_rp)}</small></div></div>`).join("");
+    s+=`<h2 style="margin-top:14px">Nota terakhir</h2>`+h.nota.map(n=>`<div class="hist"><div style="display:flex;justify-content:space-between"><b>${tgl(n.waktu)}</b><b style="color:var(--hijau)">${rp(n.total)}</b></div><div class="muted">${esc(n.no_nota)} · ${esc(n.promotor)}</div><div class="muted">${(n.items||[]).map(i=>esc(i.nama)+" "+i.qty+" "+lblSat(i.satuan)).join(", ")}</div></div>`).join("");
+    $("tkHasil").innerHTML=s;
+  }catch(e){$("tkHasil").innerHTML='<div class="err">Gagal memuat histori: '+esc(e.message)+'</div>'}
+}
 
 $("versi").textContent = window.HARGA_VERSI;
 muatDraft(); refresh(); muatProduk(); sinkronPending();

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Calculator ToppingUP</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f5;color:#111}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:20px;color:#0f5132;margin:6px 0 2px}
+.card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+label{display:block;font-size:13px;color:#6b7280;margin:8px 0 4px}
+input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #e5e7eb;border-radius:9px;font-size:16px}
+button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#198754;color:#fff;font-weight:700;font-size:15px}
+button:disabled{opacity:.5}
+.muted{color:#6b7280;font-size:13px}
+.bar{height:10px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin-top:10px}
+.bar div{height:100%;width:0;background:#198754;transition:width .2s}
+pre{white-space:pre-wrap;font-size:13px;background:#f9fafb;border-radius:8px;padding:10px}
+a{color:#198754}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Admin — Upload Customer List</h1>
+  <div class="muted">File export SAP <b>ZSDR35</b> (.xlsx). Hanya toko <b>Blocked = NO</b> dan tanpa Del Indicator yang dimasukkan. Toko yang tidak ada di file terbaru otomatis dinonaktifkan.</div>
+  <div class="card">
+    <div class="muted" id="stat">Status: -</div>
+    <label>PIN Admin</label>
+    <input id="pin" type="password" inputmode="numeric" placeholder="PIN admin">
+    <label>File Excel customer list</label>
+    <input id="file" type="file" accept=".xlsx,.xls,.XLSX">
+    <button id="go">Upload &amp; Update Customer</button>
+    <div class="bar"><div id="prog"></div></div>
+    <pre id="log">Siap.</pre>
+  </div>
+  <a href="/">← Kembali ke kalkulator</a>
+</div>
+<script src="xlsx.full.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const log=t=>{$("log").textContent+= "\n"+t};
+$("pin").value=localStorage.getItem("tu_admin_pin")||"";
+async function api(path,opt={}){
+  const r=await fetch("/api/admin/"+path,{...opt,headers:{"content-type":"application/json","x-admin-pin":$("pin").value.trim()}});
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||r.status); return d;
+}
+async function stat(){ try{const s=await api("stat"); $("stat").textContent=`Customer aktif: ${s.aktif.toLocaleString("id-ID")} · update terakhir: ${s.terakhir?new Date(s.terakhir).toLocaleString("id-ID"):"-"}`;}catch(e){$("stat").textContent="Status: "+e.message} }
+if($("pin").value) stat();
+$("pin").addEventListener("change",()=>{localStorage.setItem("tu_admin_pin",$("pin").value.trim());stat()});
+
+const v=x=>x==null?"":String(x).trim();
+function hp(r){
+  for(const k of ["Mobile Phone Number","Telephone"]){ let d=v(r[k]).replace(/\D/g,""); if(d.startsWith("0")) d="62"+d.slice(1); if(/^628\d{7,12}$/.test(d)) return d; }
+  return null;
+}
+$("go").onclick=async()=>{
+  const f=$("file").files[0]; if(!f) return alert("Pilih file Excel dulu");
+  localStorage.setItem("tu_admin_pin",$("pin").value.trim());
+  $("go").disabled=true; $("log").textContent="Membaca file…"; $("prog").style.width="0";
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+    const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null,raw:false});
+    if(!raw.length||!("Customer" in raw[0])) throw new Error("Kolom 'Customer' tidak ditemukan — pastikan file ZSDR35");
+    const seen=new Set(), rows=[];
+    for(const r of raw){
+      const kode=v(r["Customer"]); if(!kode||seen.has(kode)) continue;
+      if(v(r["Blocked"]).toUpperCase()!=="NO") continue;
+      if(v(r["Del Indicator"])) continue;
+      seen.add(kode);
+      rows.push({kode, nama:v(r["Name"])||v(r["Search Term 1"]),
+        alamat:[v(r["Street"]),v(r["Street 2"])].filter(Boolean).join(" "),
+        kelurahan:v(r["Kelurahan"])||null, kecamatan:v(r["Kecamatan"])||null, kota:v(r["Kab. / City"])||null,
+        hp:hp(r), sales_group:v(r["Nama Sales Group"])||null, salesman:v(r["Salesman Name"])||null, cust_group:v(r["Customer group"])||null});
+    }
+    log(`Baris file: ${raw.length.toLocaleString("id-ID")} · toko aktif: ${rows.length.toLocaleString("id-ID")}`);
+    const batch="B"+Date.now(), N=1000;
+    for(let i=0;i<rows.length;i+=N){
+      await api("customer",{method:"POST",body:JSON.stringify({batch,rows:rows.slice(i,i+N)})});
+      $("prog").style.width=Math.min(100,Math.round((i+N)/rows.length*100))+"%";
+      log(`Terkirim ${Math.min(i+N,rows.length).toLocaleString("id-ID")} / ${rows.length.toLocaleString("id-ID")}`);
+    }
+    const fin=await api("customer/finish",{method:"POST",body:JSON.stringify({batch})});
+    log(`✓ Selesai. Customer aktif: ${fin.aktif.toLocaleString("id-ID")} · dinonaktifkan: ${fin.nonaktif}`);
+    stat();
+  }catch(e){ log("✗ Gagal: "+e.message); }
+  $("go").disabled=false;
+};
+</script>
+</body>
+</html>
