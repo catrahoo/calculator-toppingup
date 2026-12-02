@@ -2,6 +2,9 @@
 // Secret: DATABASE_URL (connection string Neon) — isi di Worker → Settings → Variables and Secrets
 import { neon } from '@neondatabase/serverless';
 
+// tanda tangan: hanya data URL gambar, maks ±150 KB
+const ttd = v => (typeof v === 'string' && /^data:image\/(png|jpeg);base64,/.test(v) && v.length < 200000) ? v : null;
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
@@ -33,9 +36,9 @@ export default {
         const no = String(b.no_nota).slice(0, 40), waktu = b.waktu || new Date().toISOString();
         const promotor = String(b.promotor).slice(0, 80), outlet = String(b.outlet).slice(0, 120);
         const kc = b.kode_customer ? String(b.kode_customer).slice(0, 20) : null;
-        const ins = await sql`INSERT INTO nota (no_nota,waktu,promotor,outlet,hp_outlet,items,total,teks_nota,kode_customer,alamat)
+        const ins = await sql`INSERT INTO nota (no_nota,waktu,promotor,outlet,hp_outlet,items,total,teks_nota,kode_customer,alamat,ttd_promotor,ttd_toko)
           VALUES (${no}, ${waktu}, ${promotor}, ${outlet}, ${String(b.hp_outlet).replace(/\D/g, '').slice(0, 16)},
-                  ${JSON.stringify(items)}::jsonb, ${total}, ${String(b.teks_nota || '').slice(0, 8000)}, ${kc}, ${String(b.alamat || '').slice(0, 300)})
+                  ${JSON.stringify(items)}::jsonb, ${total}, ${String(b.teks_nota || '').slice(0, 8000)}, ${kc}, ${String(b.alamat || '').slice(0, 300)}, ${ttd(b.ttd_promotor)}, ${ttd(b.ttd_toko)})
           ON CONFLICT (no_nota) DO NOTHING RETURNING id`;
         // detail item untuk tracking histori selling per toko (1 slof = 10 pak)
         if (ins.length) await sql`INSERT INTO nota_item (no_nota,waktu,kode_customer,outlet,promotor,kode_produk,nama_produk,satuan,qty,qty_pak,harga,subtotal)
@@ -43,6 +46,9 @@ export default {
                  CASE WHEN x->>'satuan'='slof' THEN (x->>'qty')::int*10 ELSE (x->>'qty')::int END,
                  (x->>'harga')::int, (x->>'qty')::int*(x->>'harga')::int
           FROM jsonb_array_elements(${JSON.stringify(items)}::jsonb) x`;
+        // simpan nomor WA toko untuk saran kunjungan berikutnya
+        const hpWa = String(b.hp_outlet).replace(/\D/g, '').slice(0, 16);
+        if (kc && /^62\d{8,13}$/.test(hpWa)) await sql`UPDATE customer SET hp_wa=${hpWa}, hp_wa_at=now() WHERE kode=${kc}`;
         return json({ ok: true, total });
       }
 
@@ -61,7 +67,7 @@ export default {
         if (q.length < 2) return json([]);
         const like = '%' + q.replace(/[%_]/g, '') + '%';
         const zona = url.searchParams.get('zona') || null;
-        const rows = await sql`SELECT kode,nama,alamat,kelurahan,kecamatan,kota,hp,sales_group FROM customer
+        const rows = await sql`SELECT kode,nama,alamat,kelurahan,kecamatan,kota,hp,hp_wa,sales_group FROM customer
           WHERE aktif AND (${zona}::text IS NULL OR sales_group = ${zona}) AND (lower(nama) LIKE ${like} OR kode LIKE ${like})
           ORDER BY (lower(nama) LIKE ${q.replace(/[%_]/g, '') + '%'}) DESC, nama LIMIT 25`;
         return json(rows);

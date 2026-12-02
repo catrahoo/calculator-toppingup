@@ -88,6 +88,15 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 .toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;display:none;max-width:90%}
 .credit{text-align:center;color:var(--abu);font-size:11px;margin:16px 0 6px}
 .hide{display:none!important}
+.ttdwrap{display:flex;gap:8px}
+.ttdbox{flex:1;min-width:0}
+.ttdbox canvas{width:100%;height:130px;border:1.5px dashed #9ca3af;border-radius:10px;background:#fff;touch-action:none;display:block}
+.ttdbox .lb{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--abu);margin-bottom:4px}
+.ttdbox .lb button{border:0;background:none;color:var(--merah);font-size:12px;font-weight:700;padding:2px 4px}
+.ttdbox.ok canvas{border:1.5px solid var(--hijau2)}
+.hpsug{font-size:12px;color:var(--hijau);margin-top:4px}
+#snImg{width:100%;border:1px solid var(--garis);border-radius:10px;display:block}
+.langkah{font-size:12px;color:var(--abu);margin:10px 0 4px}
 .ac{position:relative}
 .aclist{position:absolute;left:0;right:0;top:100%;z-index:25;background:#fff;border:1px solid var(--garis);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:320px;overflow:auto;margin-top:4px}
 .aclist div{padding:9px 12px;border-bottom:1px solid var(--garis);cursor:pointer}
@@ -132,6 +141,15 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
       <label>No. HP / WA Outlet</label>
       <input id="hp" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
       <div class="err hide" id="hpErr">Nomor HP tidak valid</div>
+      <div class="hpsug hide" id="hpSug"></div>
+    </div>
+
+    <div class="card" id="ttdCard">
+      <h2>Tanda Tangan</h2>
+      <div class="ttdwrap">
+        <div class="ttdbox" id="boxPromotor"><div class="lb">Promotor <button type="button" data-clear="cvPromotor">Hapus</button></div><canvas id="cvPromotor"></canvas></div>
+        <div class="ttdbox" id="boxToko"><div class="lb">Toko <button type="button" data-clear="cvToko">Hapus</button></div><canvas id="cvToko"></canvas></div>
+      </div>
     </div>
 
     <div class="card" id="keranjangCard">
@@ -187,15 +205,14 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
 <!-- SHEET NOTA -->
 <div class="sheet" id="shNota">
   <h3>Preview Nota</h3>
-  <div class="muted" style="margin-bottom:8px">Nota akan dikirim ke WA outlet <b id="snHp"></b></div>
-  <div class="nota" id="snTeks"></div>
+  <div class="muted" style="margin-bottom:8px">Nota gambar (JPG) untuk WA outlet <b id="snHp"></b></div>
+  <img id="snImg" alt="Nota">
+  <div class="langkah">Langkah 1 — simpan nota &amp; buka chat WA toko</div>
+  <button class="btn wa" id="snKirim">💬 Simpan &amp; Buka Chat WA Toko</button>
+  <div class="langkah">Langkah 2 — kirim gambar nota ke chat tersebut</div>
+  <button class="btn utama" id="snGambar">🖼️ Kirim Gambar Nota (JPG)</button>
   <div class="gap"></div>
-  <button class="btn wa" id="snKirim">📲 Simpan &amp; Kirim via WA</button>
-  <div class="gap"></div>
-  <div class="row">
-    <button class="btn sek" id="snSalin">Salin Teks</button>
-    <button class="btn sek" id="snTutup">Kembali</button>
-  </div>
+  <button class="btn sek" id="snTutup">Kembali / Edit</button>
 </div>
 
 <!-- SHEET SETELAH KIRIM -->
@@ -203,7 +220,9 @@ input:focus{outline:2px solid var(--hijau2);border-color:transparent}
   <h3>✅ Nota tersimpan</h3>
   <div class="muted" id="ssInfo"></div>
   <div class="gap"></div>
-  <button class="btn wa" id="ssUlang">Buka WA lagi</button>
+  <button class="btn utama" id="ssGambar">🖼️ Kirim Gambar Nota (JPG)</button>
+  <div class="gap"></div>
+  <button class="btn wa" id="ssUlang">💬 Buka Chat WA Toko lagi</button>
   <div class="gap"></div>
   <button class="btn utama" id="ssBaru">Nota Baru (outlet lain)</button>
 </div>
@@ -357,23 +376,26 @@ $("btnNota").onclick=()=>{
   if(!outlet) {$("outlet").focus();return toast("Pilih outlet dari customer list")}
   if(!selCust && !confirm("Outlet tidak dipilih dari customer list, histori toko tidak tercatat. Lanjut?")) {$("outlet").focus();return}
   if(!hp) {$("hp").focus();window.scrollTo(0,0);return toast("No HP outlet tidak valid")}
+  if(!TTD.cvPromotor.ada) {$("ttdCard").scrollIntoView({block:"center"});return toast("Tanda tangan promotor belum diisi")}
+  if(!TTD.cvToko.ada) {$("ttdCard").scrollIntoView({block:"center"});return toast("Tanda tangan toko belum diisi")}
   const waktu=new Date();
   notaTerakhir={no:noNota(waktu),waktu,promotor,outlet:selCust?selCust.nama:outlet,kode:selCust?selCust.kode:"",alamat:selCust?alamatCust(selCust):"",hp,items:cart.map(c=>({...c})),total:total(),ringkas:ringkasQty(),tersimpan:false};
   notaTerakhir.teks=teksNota(notaTerakhir);
-  $("snHp").textContent="+"+hp; $("snTeks").textContent=notaTerakhir.teks;
+  notaTerakhir.ttd_promotor=TTD.cvPromotor.url(); notaTerakhir.ttd_toko=TTD.cvToko.url();
+  $("snHp").textContent="+"+hp; $("snImg").removeAttribute("src");
   bukaSheet("shNota");
+  buatGambar(notaTerakhir).then(b=>{notaTerakhir.blob=b; if(notaTerakhir.imgUrl) URL.revokeObjectURL(notaTerakhir.imgUrl); notaTerakhir.imgUrl=URL.createObjectURL(b); $("snImg").src=notaTerakhir.imgUrl;});
 };
 $("snTutup").onclick=tutupSheet;
-$("snSalin").onclick=async()=>{try{await navigator.clipboard.writeText(notaTerakhir.teks);toast("Teks nota disalin")}catch(e){toast("Gagal menyalin")}};
-const linkWA = n => "https://wa.me/"+n.hp+"?text="+encodeURIComponent(n.teks);
+const linkWA = n => "https://wa.me/"+n.hp+"?text="+encodeURIComponent(`Nota SELL-IN ${n.no}\n${n.outlet}\nTotal ${rp(n.total)}\n(gambar nota terlampir)`);
 
 async function simpanNota(n){
-  const row={no_nota:n.no,waktu:n.waktu.toISOString(),promotor:n.promotor,outlet:n.outlet,kode_customer:n.kode||null,alamat:n.alamat||null,hp_outlet:n.hp,items:n.items,total:n.total,teks_nota:n.teks};
-  // simpan lokal juga
+  const row={no_nota:n.no,waktu:n.waktu.toISOString(),promotor:n.promotor,outlet:n.outlet,kode_customer:n.kode||null,alamat:n.alamat||null,hp_outlet:n.hp,items:n.items,total:n.total,teks_nota:n.teks,ttd_promotor:n.ttd_promotor,ttd_toko:n.ttd_toko};
+  // simpan lokal juga (ttd hanya disimpan sampai tersinkron)
   const lok=JSON.parse(localStorage.getItem("tu_riwayat")||"[]"); lok.unshift({...row,sinkron:false}); localStorage.setItem("tu_riwayat",JSON.stringify(lok.slice(0,100)));
   if(!pakaiDB()) return false;
   try{ await api("/nota",{method:"POST",body:JSON.stringify(row)});
-    const l2=JSON.parse(localStorage.getItem("tu_riwayat")||"[]"); const x=l2.find(r=>r.no_nota===n.no); if(x) x.sinkron=true; localStorage.setItem("tu_riwayat",JSON.stringify(l2));
+    const l2=JSON.parse(localStorage.getItem("tu_riwayat")||"[]"); const x=l2.find(r=>r.no_nota===n.no); if(x){x.sinkron=true;delete x.ttd_promotor;delete x.ttd_toko;} localStorage.setItem("tu_riwayat",JSON.stringify(l2));
     return true;
   }catch(e){ console.error(e); return false; }
 }
@@ -388,7 +410,78 @@ $("snKirim").onclick=async()=>{
   bukaSheet("shSelesai");
 };
 $("ssUlang").onclick=()=>window.open(linkWA(notaTerakhir),"_blank");
-$("ssBaru").onclick=()=>{cart=[];gantiCust();$("outlet").value="";$("hp").value="";$("cari").value="";tutupSheet();refresh();window.scrollTo(0,0)};
+async function kirimGambar(){
+  const n=notaTerakhir; if(!n.blob) n.blob=await buatGambar(n);
+  const file=new File([n.blob],n.no+".jpg",{type:"image/jpeg"});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],title:"Nota "+n.no}); }catch(e){ if(e.name!=="AbortError") toast("Gagal membagikan gambar"); }
+  }else{
+    const a=document.createElement("a"); a.href=URL.createObjectURL(n.blob); a.download=n.no+".jpg"; a.click();
+    toast("Gambar nota diunduh — lampirkan di chat WA toko");
+  }
+}
+$("snGambar").onclick=async()=>{ if(!notaTerakhir.tersimpan){notaTerakhir.tersimpan=true; const ok=await simpanNota(notaTerakhir); $("ssInfo").textContent=notaTerakhir.no+" · "+notaTerakhir.outlet+" · "+rp(notaTerakhir.total)+(ok?" · tersimpan di server":" · tersimpan di HP (akan disinkron)"); sinkronPending();} await kirimGambar(); bukaSheet("shSelesai"); };
+$("ssGambar").onclick=kirimGambar;
+
+/* ---------- tanda tangan ---------- */
+const TTD={};
+function padTtd(id){
+  const cv=$(id), box=cv.parentElement, st={ada:false};
+  function siap(){const r=cv.getBoundingClientRect(); if(!r.width) return; const d=Math.min(2,window.devicePixelRatio||1);
+    if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);const g=cv.getContext("2d");g.scale(d,d);g.lineWidth=2.4;g.lineCap="round";g.lineJoin="round";g.strokeStyle="#111";st.ada=false;box.classList.remove("ok");}}
+  let tarik=false,lx=0,ly=0;
+  const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  cv.addEventListener("pointerdown",e=>{siap();tarik=true;cv.setPointerCapture(e.pointerId);[lx,ly]=pos(e);const g=cv.getContext("2d");g.beginPath();g.arc(lx,ly,1.2,0,7);g.fill();});
+  cv.addEventListener("pointermove",e=>{if(!tarik)return;const[x,y]=pos(e),g=cv.getContext("2d");g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();lx=x;ly=y;st.ada=true;box.classList.add("ok");});
+  ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>tarik=false));
+  st.hapus=()=>{const g=cv.getContext("2d");g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.restore();st.ada=false;box.classList.remove("ok");};
+  st.url=()=>cv.toDataURL("image/png");
+  st.cv=cv; window.addEventListener("resize",siap); setTimeout(siap,0);
+  TTD[id]=st;
+}
+padTtd("cvPromotor"); padTtd("cvToko");
+document.querySelectorAll("[data-clear]").forEach(b=>b.onclick=()=>TTD[b.dataset.clear].hapus());
+
+/* ---------- gambar nota (JPG) ---------- */
+function muatImg(src){return new Promise(r=>{if(!src) return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;})}
+function bungkus(g,teks,maks){const kata=String(teks||"").split(/\s+/),baris=[];let b="";for(const k of kata){const c=b?b+" "+k:k;if(g.measureText(c).width>maks&&b){baris.push(b);b=k}else b=c}if(b)baris.push(b);return baris.length?baris:["-"]}
+async function buatGambar(n){
+  const W=800,P=36,F="system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+  const cv=document.createElement("canvas"),g=cv.getContext("2d");
+  const pad=v=>String(v).padStart(2,"0"),t=n.waktu,tgl=pad(t.getDate())+"/"+pad(t.getMonth()+1)+"/"+t.getFullYear()+" "+pad(t.getHours())+":"+pad(t.getMinutes());
+  g.font="16px "+F;
+  const info=[["No. Nota",n.no],["Tanggal",tgl],["Kode Cust.",n.kode||"-"],["Outlet",n.outlet],["Alamat",n.alamat||"-"],["Zona",n.promotor]];
+  const infoBaris=info.map(([k,v])=>[k,bungkus(g,v,W-2*P-130)]);
+  const itemBaris=n.items.map(c=>bungkus(g,c.nama,330));
+  const H=120+infoBaris.reduce((a,x)=>a+x[1].length*24,0)+30+44+itemBaris.reduce((a,x)=>a+x.length*22+16,0)+90+230+60;
+  cv.width=W;cv.height=H;
+  g.fillStyle="#fff";g.fillRect(0,0,W,H);
+  g.fillStyle="#0f5132";g.fillRect(0,0,W,96);
+  g.fillStyle="#fff";g.font="bold 28px "+F;g.fillText("NOTA TOPPING UP",P,46);
+  g.font="16px "+F;g.fillText((CFG.NAMA_PERUSAHAAN||"")+" · Harga 2",P,74);
+  let y=130;g.fillStyle="#111";
+  for(const [k,bs] of infoBaris){g.font="15px "+F;g.fillStyle="#6b7280";g.fillText(k,P,y);g.font="bold 16px "+F;g.fillStyle="#111";bs.forEach((b,i)=>g.fillText(b,P+130,y+i*24));y+=bs.length*24;}
+  y+=10;g.fillStyle="#e8f5ee";g.fillRect(P,y,W-2*P,40);
+  g.fillStyle="#0f5132";g.font="bold 15px "+F;g.fillText("Produk",P+10,y+26);g.fillText("Qty",P+380,y+26);
+  g.textAlign="right";g.fillText("Harga",P+560,y+26);g.fillText("Subtotal",W-P-10,y+26);g.textAlign="left";y+=40;
+  n.items.forEach((c,i)=>{const bs=itemBaris[i];y+=24;g.font="16px "+F;g.fillStyle="#111";bs.forEach((b,j)=>g.fillText((j?"":(i+1)+". ")+b,P+10,y+j*22));
+    g.font="bold 15px "+F;g.fillStyle=c.satuan==="slof"?"#c2410c":"#1d4ed8";g.fillText(c.qty+" "+lblSat(c.satuan).toUpperCase(),P+380,y);
+    g.fillStyle="#111";g.font="16px "+F;g.textAlign="right";g.fillText(angka(c.harga),P+560,y);g.font="bold 16px "+F;g.fillText(angka(c.qty*c.harga),W-P-10,y);g.textAlign="left";
+    y+=(bs.length-1)*22+12;g.strokeStyle="#e5e7eb";g.beginPath();g.moveTo(P,y);g.lineTo(W-P,y);g.stroke();});
+  y+=34;g.font="15px "+F;g.fillStyle="#6b7280";g.fillText("Jumlah: "+n.ringkas,P,y);
+  g.textAlign="right";g.font="bold 26px "+F;g.fillStyle="#0f5132";g.fillText("TOTAL "+rp(n.total),W-P,y+4);g.textAlign="left";
+  y+=40;
+  const [ip,it]=await Promise.all([muatImg(n.ttd_promotor),muatImg(n.ttd_toko)]);
+  const bw=(W-2*P-20)/2;
+  [[ip,"Promotor ("+n.promotor+")",P],[it,"Toko: "+n.outlet,P+bw+20]].forEach(([im,lb,x])=>{
+    g.strokeStyle="#d1d5db";g.strokeRect(x,y,bw,170);
+    if(im){const s=Math.min((bw-20)/im.width,140/im.height);g.drawImage(im,x+(bw-im.width*s)/2,y+10+(140-im.height*s)/2,im.width*s,im.height*s);}
+    g.font="14px "+F;g.fillStyle="#374151";g.textAlign="center";g.fillText(bungkus(g,lb,bw-10)[0],x+bw/2,y+195);g.textAlign="left";});
+  y+=225;g.font="12px "+F;g.fillStyle="#9ca3af";g.fillText("Nota digital — dibuat "+tgl+" · Calculator ToppingUP",P,y);
+  const out=document.createElement("canvas");out.width=W;out.height=Math.min(H,y+28);out.getContext("2d").drawImage(cv,0,0);
+  return await new Promise(r=>out.toBlob(r,"image/jpeg",0.9));
+}
+$("ssBaru").onclick=()=>{cart=[];gantiCust();TTD.cvPromotor.hapus();TTD.cvToko.hapus();$("outlet").value="";$("hp").value="";$("cari").value="";tutupSheet();refresh();window.scrollTo(0,0)};
 
 async function sinkronPending(){
   if(!pakaiDB()||!navigator.onLine) return;
@@ -447,10 +540,13 @@ function pilihCust(c,dariDraft){
   selCust=c; $("outlet").value=c.nama;
   $("custInfo").innerHTML=`<span class="kd">${esc(c.kode)}</span><b>${esc(c.nama)}</b><small>${esc(alamatCust(c))}</small>${c.sales_group?`<small>${esc(c.sales_group)}</small>`:""}`;
   $("outletBox").classList.add("hide"); $("custCard").classList.remove("hide");
-  if(!dariDraft && c.hp && !$("hp").value.trim()) $("hp").value="0"+String(c.hp).replace(/^62/,"");
+  const hpS=c.hp_wa||c.hp;
+  if(!dariDraft){ $("hp").value = hpS ? "0"+String(hpS).replace(/^62/,"") : ""; }
+  $("hpSug").textContent = c.hp_wa ? "📞 Nomor WA dari kunjungan sebelumnya — ubah bila sudah ganti" : (c.hp ? "📞 Nomor dari customer list" : "");
+  $("hpSug").classList.toggle("hide",!hpS);
   if(!dariDraft) simpanDraft();
 }
-function gantiCust(){selCust=null;$("outlet").value="";$("custCard").classList.add("hide");$("outletBox").classList.remove("hide");simpanDraft()}
+function gantiCust(){$("hpSug").classList.add("hide");selCust=null;$("outlet").value="";$("custCard").classList.add("hide");$("outletBox").classList.remove("hide");simpanDraft()}
 $("custGanti").onclick=()=>{gantiCust();$("outlet").focus()};
 $("outlet").addEventListener("input",()=>{selCust=null});
 $("outlet")._zona=()=>$("promotor").value;
